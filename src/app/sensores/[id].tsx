@@ -1,12 +1,16 @@
+"use client";
+import React, { useEffect, useState } from "react";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Button, FlatList, Text, View } from "react-native";
-import mockData from "../../data/mockSensors.json";
-import Fonts from "../fonts";
 
-type Sensor = {
+import Fonts from "../fonts";
+import api from "@/src/services/api";
+
+type SensorAPI = {
   id: number;
-  nome: string;
-  valorAtual: string;
+  sensorId: string;
+  value: number;
+  timestamp: string;
   status: string;
   historico: number[];
 };
@@ -17,9 +21,18 @@ export default function SensorDetailScreen() {
   const { id } = useLocalSearchParams();
   const sensorId = Number(id);
 
-  const sensor = mockData.find((s: Sensor) => s.id === sensorId);
+  const [sensores, setSensores] = useState<SensorAPI | null>(null);
 
-  if (!sensor) {
+  useEffect(() => {
+    api
+      .get(`/readings/${sensorId}`)
+      .then((response) => setSensores(response.data))
+      .catch((error) =>
+        console.error("Erro ao buscar detalhes do sensor:", error)
+      );
+  }, [sensorId]);
+
+  if (!sensores) {
     return (
       <View style={{ flex: 1, padding: 16 }}>
         <Text style={{ fontFamily: "Poppins-Bold" }}>
@@ -33,20 +46,20 @@ export default function SensorDetailScreen() {
   return (
     <View style={{ flex: 1, padding: 16 }}>
       <Text style={{ fontSize: 24, fontFamily: "Poppins-Bold" }}>
-        {sensor.nome}
+        {sensores.sensorId}
       </Text>
       <Text style={{ fontFamily: "Poppins-Bold" }}>
-        Valor Atual: {sensor.valorAtual}
+        Valor Atual: {sensores.value}
       </Text>
       <Text style={{ fontFamily: "Poppins-Medium" }}>
-        Status: {sensor.status}
+        Status: {sensores.status}
       </Text>
       <Text style={{ marginTop: 16, fontFamily: "Poppins-Bold", fontSize: 18 }}>
         Histórico:
       </Text>
 
       <FlatList
-        data={sensor.historico}
+        data={sensores.historico}
         keyExtractor={(item, index) => index.toString()}
         renderItem={({ item }) => (
           <Text
@@ -61,7 +74,7 @@ export default function SensorDetailScreen() {
         )}
       />
 
-      <Button title="Voltar" onPress={() => router.back()} />
+      <Button title="Voltar" onPress={() => router.push("/sensores")} />
     </View>
   );
 }

@@ -1,12 +1,15 @@
+"use cliente";
+import React, { useState, useEffect } from "react";
 import { useRouter } from "expo-router";
 import { FlatList, Text, TouchableOpacity, View } from "react-native";
-import mockData from "../../data/mockSensors.json";
 import Fonts from "../fonts";
+import api from "@/src/services/api";
 
-type Sensor = {
+type SensorAPI = {
   id: number;
-  nome: string;
-  valorAtual: string;
+  sensorId: string;
+  value: number;
+  timestamp: string;
   status: string;
   historico: number[];
 };
@@ -14,7 +17,14 @@ type Sensor = {
 export default function SensorListScreen() {
   Fonts();
   const router = useRouter();
-  const sensores: Sensor[] = mockData;
+  const [sensores, setSensores] = useState<SensorAPI[]>([]);
+
+  useEffect(() => {
+    api
+      .get("/readings")
+      .then((response) => setSensores(response.data))
+      .catch((error) => console.error("Erro ao buscar sensores:", error));
+  }, []);
 
   return (
     <View style={{ flex: 1, padding: 16 }}>
@@ -32,10 +42,10 @@ export default function SensorListScreen() {
                 fontFamily: "Poppins-Bold",
               }}
             >
-              {item.nome}
+              {item.sensorId}
             </Text>
             <Text style={{ fontFamily: "Poppins-Medium" }}>
-              Valor Atual: {item.valorAtual}
+              Valor Atual: {item.value}
             </Text>
             <Text style={{ fontFamily: "Poppins-Medium" }}>
               Status: {item.status}
