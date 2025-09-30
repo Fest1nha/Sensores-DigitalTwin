@@ -1,80 +1,95 @@
-"use client";
 import React, { useEffect, useState } from "react";
-import { useLocalSearchParams, useRouter } from "expo-router";
-import { Button, FlatList, Text, View } from "react-native";
+import {
+  View,
+  Text,
+  Button,
+  ActivityIndicator,
+  StyleSheet,
+  Alert,
+} from "react-native";
+import { useLocalSearchParams } from "expo-router";
+import { apiGet, apiPost } from "../../services/api";
+import { VictoryChart, VictoryLine } from "victory-native";
 
-import Fonts from "../fonts";
-import api from "@/src/services/api";
-
-type SensorAPI = {
-  id: number;
-  sensorId: string;
-  value: number;
+interface Reading {
   timestamp: string;
-  status: string;
-  historico: number[];
-};
+  value: number;
+}
 
-export default function SensorDetailScreen() {
-  Fonts();
-  const router = useRouter();
-  const { id } = useLocalSearchParams();
-  const sensorId = Number(id);
+export default function SensorDetail() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const [data, setData] = useState<Reading[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const [sensores, setSensores] = useState<SensorAPI | null>(null);
+  const loadData = async () => {
+    setLoading(true);
+    try {
+      const response = await apiGet<Reading[]>(`/readings/${id}`);
+      setData(response.data);
+    } catch (error) {
+      console.error("Erro ao carregar dados:", error);
+      Alert.alert("Erro", "Não foi possível carregar os dados do sensor.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const registrarLeitura = async () => {
+    try {
+      await apiPost("/readings", {
+        sensorId: Number(id),
+        value: Math.random() * 100,
+        timestamp: new Date().toISOString(),
+      });
+      loadData();
+    } catch (error) {
+      console.error("Erro ao registrar leitura:", error);
+      Alert.alert("Erro", "Não foi possível registrar a leitura.");
+    }
+  };
 
   useEffect(() => {
-    api
-      .get(`/readings/${sensorId}`)
-      .then((response) => setSensores(response.data))
-      .catch((error) =>
-        console.error("Erro ao buscar detalhes do sensor:", error)
-      );
-  }, [sensorId]);
+    loadData();
+  }, [id]);
 
-  if (!sensores) {
+  if (loading) {
     return (
-      <View style={{ flex: 1, padding: 16 }}>
-        <Text style={{ fontFamily: "Poppins-Bold" }}>
-          Sensor não encontrado!
-        </Text>
-        <Button title="Voltar" onPress={() => router.back()} />
+      <View style={styles.center}>
+        <ActivityIndicator size="large" color="#007AFF" />
+        <Text style={styles.loadingText}>Carregando histórico...</Text>
       </View>
     );
   }
 
   return (
-    <View style={{ flex: 1, padding: 16 }}>
-      <Text style={{ fontSize: 24, fontFamily: "Poppins-Bold" }}>
-        {sensores.sensorId}
-      </Text>
-      <Text style={{ fontFamily: "Poppins-Bold" }}>
-        Valor Atual: {sensores.value}
-      </Text>
-      <Text style={{ fontFamily: "Poppins-Medium" }}>
-        Status: {sensores.status}
-      </Text>
-      <Text style={{ marginTop: 16, fontFamily: "Poppins-Bold", fontSize: 18 }}>
-        Histórico:
-      </Text>
-
-      <FlatList
-        data={sensores.historico}
-        keyExtractor={(item, index) => index.toString()}
-        renderItem={({ item }) => (
-          <Text
-            style={{
-              paddingVertical: 4,
-              fontFamily: "Poppins-Medium",
-              fontSize: 14,
-            }}
-          >
-            {item}
-          </Text>
-        )}
-      />
-
-      <Button title="Voltar" onPress={() => router.push("/sensores")} />
+    <View style={styles.container}>
+      <Text style={styles.title}>Histórico do Sensor {id}</Text>
+      {data.length > 0 ? (
+        <VictoryChart>
+          <VictoryLine
+            data={data.map((d) => ({
+              x: new Date(d.timestamp),
+              y: d.value,
+            }))}
+          />
+        </VictoryChart>
+      ) : (
+        <Text style={styles.noData}>Nenhuma leitura registrada ainda.</Text>
+      )}
+      <View style={styles.buttonContainer}>
+        <Button title="🔄 Atualizar" onPress={loadData} />
+        <View style={{ height: 12 }} />
+        <Button title="➕ Registrar Leitura" onPress={registrarLeitura} />
+      </View>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  container: { flex: 1, padding: 16 },
+  center: { flex: 1, justifyContent: "center", alignItems: "center" },
+  loadingText: { marginTop: 10, fontSize: 16, color: "#555" },
+  title: { fontSize: 20, marginBottom: 16, fontWeight: "bold" },
+  noData: { textAlign: "center", marginVertical: 20, color: "gray" },
+  buttonContainer: { marginTop: 24 },
+});

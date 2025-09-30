@@ -1,58 +1,104 @@
-"use cliente";
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useState } from "react";
+import {
+  View,
+  Text,
+  FlatList,
+  ActivityIndicator,
+  TouchableOpacity,
+  StyleSheet,
+} from "react-native";
+import { apiGet } from "../../services/api";
 import { useRouter } from "expo-router";
-import { FlatList, Text, TouchableOpacity, View } from "react-native";
-import Fonts from "../fonts";
-import api from "@/src/services/api";
 
-type SensorAPI = {
+interface Sensor {
   id: number;
-  sensorId: string;
-  value: number;
-  timestamp: string;
-  status: string;
-  historico: number[];
-};
+  name: string;
+  type: string;
+}
 
-export default function SensorListScreen() {
-  Fonts();
+export default function SensorList() {
+  const [sensors, setSensors] = useState<Sensor[]>([]);
+  const [loading, setLoading] = useState(true);
   const router = useRouter();
-  const [sensores, setSensores] = useState<SensorAPI[]>([]);
+
+  const fetchSensors = async () => {
+    setLoading(true);
+    try {
+      const response = await apiGet<Sensor[]>("/readings");
+      setSensors(response.data);
+    } catch (error) {
+      console.error("Erro ao buscar sensores:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    api
-      .get("/readings")
-      .then((response) => setSensores(response.data))
-      .catch((error) => console.error("Erro ao buscar sensores:", error));
+    fetchSensors();
   }, []);
 
+  if (loading) {
+    return (
+      <View style={styles.center}>
+        <ActivityIndicator size="large" color="#007AFF" />
+        <Text style={styles.loadingText}>Carregando sensores...</Text>
+      </View>
+    );
+  }
+
   return (
-    <View style={{ flex: 1, padding: 16 }}>
+    <View style={{ flex: 1 }}>
+      <TouchableOpacity style={styles.refreshButton} onPress={fetchSensors}>
+        <Text style={styles.refreshText}>🔄 Atualizar</Text>
+      </TouchableOpacity>
+
       <FlatList
-        data={sensores}
+        data={sensors}
         keyExtractor={(item) => item.id.toString()}
         renderItem={({ item }) => (
           <TouchableOpacity
             onPress={() => router.push(`/sensores/${item.id}`)}
-            style={{ padding: 12, borderBottomWidth: 1, borderColor: "#ccc" }}
+            style={styles.sensorItem}
           >
-            <Text
-              style={{
-                fontSize: 18,
-                fontFamily: "Poppins-Bold",
-              }}
-            >
-              {item.sensorId}
-            </Text>
-            <Text style={{ fontFamily: "Poppins-Medium" }}>
-              Valor Atual: {item.value}
-            </Text>
-            <Text style={{ fontFamily: "Poppins-Medium" }}>
-              Status: {item.status}
-            </Text>
+            <Text style={styles.sensorName}>{item.name}</Text>
+            <Text style={styles.sensorType}>{item.type}</Text>
           </TouchableOpacity>
         )}
       />
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  center: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  loadingText: {
+    marginTop: 10,
+    fontSize: 16,
+    color: "#555",
+  },
+  refreshButton: {
+    padding: 12,
+    backgroundColor: "#eee",
+    alignItems: "center",
+  },
+  refreshText: {
+    fontSize: 16,
+    color: "#007AFF",
+  },
+  sensorItem: {
+    padding: 16,
+    borderBottomWidth: 1,
+    borderColor: "#ccc",
+  },
+  sensorName: {
+    fontSize: 18,
+    fontWeight: "bold",
+  },
+  sensorType: {
+    color: "gray",
+  },
+});
